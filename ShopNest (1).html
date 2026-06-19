@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopNest — E-Commerce Catalog</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useContext, createContext, useReducer, useCallback } = React;
+
+
+// ── DESIGN TOKENS ─────────────────────────────────────────────────────────────
+const T = {
+  bg: "#0d0d0d", panel: "#141414", border: "#2a2a2a", accent: "#e8c27a",
+  accentDim: "#c9a555", text: "#f0ece4", muted: "#7a746b", error: "#e07070",
+  inputBg: "#1c1c1c", success: "#6fcf97", panel2: "#181818",
+};
+
+// ── GOOGLE FONTS ──────────────────────────────────────────────────────────────
+const fontLink = document.createElement("link");
+fontLink.rel = "stylesheet";
+fontLink.href = "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap";
+document.head.appendChild(fontLink);
+
+const globalStyle = document.createElement("style");
+globalStyle.textContent = `
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d0d0d; color: #f0ece4; font-family: 'DM Sans', sans-serif; }
+  ::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-track { background: #141414; }
+  ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #e8c27a44; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes slideIn { from{transform:translateX(40px);opacity:0} to{transform:translateX(0);opacity:1} }
+  @keyframes floatUp { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.7)} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes popIn { from{transform:scale(0)} to{transform:scale(1)} }
+  @keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+  .animate-fade { animation: fadeIn .5s ease both; }
+  .float1 { animation: floatUp 6s ease-in-out infinite; }
+  .float2 { animation: floatUp 6s ease-in-out 1.5s infinite; }
+  .float3 { animation: floatUp 6s ease-in-out 3s infinite; }
+`;
+document.head.appendChild(globalStyle);
+
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const CATEGORIES = [
+  { id: "all", label: "All", icon: "🏪" },
+  { id: "electronics", label: "Electronics", icon: "📱", sub: ["Smartphones","Laptops","Tablets","Cameras","Audio","TVs"] },
+  { id: "fashion", label: "Fashion", icon: "👕", sub: ["Men","Women","Kids","Footwear","Accessories"] },
+  { id: "home", label: "Home & Living", icon: "🏠", sub: ["Furniture","Decor","Kitchen","Bedding","Lighting"] },
+  { id: "beauty", label: "Beauty", icon: "💄", sub: ["Skincare","Makeup","Haircare","Fragrances"] },
+  { id: "sports", label: "Sports", icon: "⚽", sub: ["Fitness","Outdoor","Cricket","Football","Cycling"] },
+  { id: "books", label: "Books", icon: "📚", sub: ["Fiction","Non-Fiction","Academic","Comics"] },
+];
+
+const BRANDS = ["Apple","Samsung","Nike","Adidas","Sony","Boat","OnePlus","H&M","Zara","Ikea","Lakme","Puma"];
+const COLORS = ["Black","White","Red","Blue","Green","Gold","Silver","Pink"];
+const SIZES = ["XS","S","M","L","XL","XXL","6","7","8","9","10"];
+
+const PRODUCTS_RAW = [
+  { id:1, name:"iPhone 15 Pro Max", brand:"Apple", category:"electronics", sub:"Smartphones", price:134999, mrp:149999, rating:4.8, reviews:2341, img:"📱", color:"Black", badge:"Bestseller", desc:"A17 Pro chip, titanium design, 48MP camera system.", colors:["Black","White","Gold"], sizes:[] },
+  { id:2, name:"Samsung Galaxy S24 Ultra", brand:"Samsung", category:"electronics", sub:"Smartphones", price:119999, mrp:134999, rating:4.7, reviews:1820, img:"📲", color:"Silver", badge:"", desc:"200MP camera, Snapdragon 8 Gen 3, S Pen included.", colors:["Silver","Black"], sizes:[] },
+  { id:3, name:"Sony WH-1000XM5", brand:"Sony", category:"electronics", sub:"Audio", price:24999, mrp:34990, rating:4.9, reviews:3100, img:"🎧", color:"Black", badge:"-28%", desc:"Industry-leading ANC, 30hr battery, foldable design.", colors:["Black","Silver"], sizes:[] },
+  { id:4, name:"boAt Rockerz 550", brand:"Boat", category:"electronics", sub:"Audio", price:1799, mrp:3990, rating:4.2, reviews:890, img:"🎵", color:"Blue", badge:"-55%", desc:"40hr playtime, super bass, foldable design.", colors:["Blue","Black","Red"], sizes:[] },
+  { id:5, name:"MacBook Air M3", brand:"Apple", category:"electronics", sub:"Laptops", price:114900, mrp:124900, rating:4.9, reviews:1450, img:"💻", color:"Silver", badge:"New", desc:"Apple M3 chip, 18hr battery, 13.6-inch Liquid Retina.", colors:["Silver","Gold"], sizes:[] },
+  { id:6, name:"OnePlus 12R", brand:"OnePlus", category:"electronics", sub:"Smartphones", price:39999, mrp:44999, rating:4.5, reviews:760, img:"📱", color:"Blue", badge:"", desc:"Snapdragon 8 Gen 2, 50MP camera, 100W SuperVOOC.", colors:["Blue","Black"], sizes:[] },
+  { id:7, name:"Nike Air Max 270", brand:"Nike", category:"fashion", sub:"Footwear", price:8995, mrp:12995, rating:4.6, reviews:2200, img:"👟", color:"White", badge:"-31%", desc:"Max Air unit for all-day comfort, mesh upper.", colors:["White","Black","Red"], sizes:["7","8","9","10"] },
+  { id:8, name:"Adidas Ultraboost 23", brand:"Adidas", category:"fashion", sub:"Footwear", price:14999, mrp:19999, rating:4.7, reviews:1340, img:"👟", color:"Black", badge:"", desc:"Continental rubber outsole, Primeknit+ upper.", colors:["Black","White"], sizes:["6","7","8","9","10"] },
+  { id:9, name:"Puma Virat Kohli T-Shirt", brand:"Puma", category:"fashion", sub:"Men", price:1299, mrp:2499, rating:4.3, reviews:450, img:"👕", color:"Blue", badge:"-48%", desc:"DRY cell technology, 100% polyester, slim fit.", colors:["Blue","Black","Red"], sizes:["S","M","L","XL","XXL"] },
+  { id:10, name:"H&M Cotton Dress", brand:"H&M", category:"fashion", sub:"Women", price:1499, mrp:2999, rating:4.4, reviews:680, img:"👗", color:"Pink", badge:"-50%", desc:"Relaxed fit, V-neck, pure cotton, summer wear.", colors:["Pink","White","Blue"], sizes:["XS","S","M","L","XL"] },
+  { id:11, name:"Ikea KALLAX Shelf", brand:"Ikea", category:"home", sub:"Furniture", price:7999, mrp:9999, rating:4.6, reviews:920, img:"🪑", color:"White", badge:"", desc:"4 compartments, sturdy frame, modern look.", colors:["White","Black"], sizes:[] },
+  { id:12, name:"Philips Hue Starter Kit", brand:"Philips", category:"home", sub:"Lighting", price:5499, mrp:6999, rating:4.5, reviews:330, img:"💡", color:"White", badge:"New", desc:"Smart RGB bulbs, app-controlled, voice compatible.", colors:["White"], sizes:[] },
+  { id:13, name:"Lakme 9to5 Foundation", brand:"Lakme", category:"beauty", sub:"Makeup", price:399, mrp:699, rating:4.3, reviews:2100, img:"💄", color:"Gold", badge:"-43%", desc:"Full coverage, matte finish, SPF 20, 10hr wear.", colors:["Gold"], sizes:[] },
+  { id:14, name:"Forest Essentials Face Wash", brand:"Forest", category:"beauty", sub:"Skincare", price:995, mrp:1200, rating:4.7, reviews:540, img:"🧴", color:"Green", badge:"", desc:"Ayurvedic herbs, sulphate-free, natural extracts.", colors:["Green"], sizes:[] },
+  { id:15, name:"Decathlon Cardio Bike", brand:"Decathlon", category:"sports", sub:"Fitness", price:24999, mrp:32999, rating:4.5, reviews:210, img:"🚴", color:"Black", badge:"-24%", desc:"Magnetic resistance, 8 levels, LCD display.", colors:["Black"], sizes:[] },
+  { id:16, name:"SG Cricket Bat", brand:"SG", category:"sports", sub:"Cricket", price:3499, mrp:4999, rating:4.4, reviews:780, img:"🏏", color:"Brown", badge:"", desc:"English Willow Grade 2, full profile, short handle.", colors:["Brown"], sizes:[] },
+  { id:17, name:"Atomic Habits", brand:"Penguin", category:"books", sub:"Non-Fiction", price:399, mrp:499, rating:4.9, reviews:15000, img:"📗", color:"Green", badge:"Bestseller", desc:"James Clear's guide to building good habits.", colors:["Green"], sizes:[] },
+  { id:18, name:"The Midnight Library", brand:"Viking", category:"books", sub:"Fiction", price:299, mrp:450, rating:4.6, reviews:8900, img:"📘", color:"Blue", badge:"", desc:"Matt Haig's acclaimed novel about choices and regret.", colors:["Blue"], sizes:[] },
+  { id:19, name:"Sony A7 IV Camera", brand:"Sony", category:"electronics", sub:"Cameras", price:199990, mrp:229990, rating:4.9, reviews:430, img:"📷", color:"Black", badge:"Pro", desc:"33MP full-frame, 4K 60fps, real-time tracking.", colors:["Black"], sizes:[] },
+  { id:20, name:"Zara Linen Blazer", brand:"Zara", category:"fashion", sub:"Women", price:5995, mrp:8995, rating:4.5, reviews:320, img:"🥼", color:"White", badge:"-33%", desc:"Summer-ready linen, notched lapel, relaxed fit.", colors:["White","Black","Blue"], sizes:["XS","S","M","L"] },
+];
+
+// ── CONTEXT ───────────────────────────────────────────────────────────────────
+const AppCtx = createContext(null);
+
+const initState = {
+  page: "login", user: null, cart: [], wishlist: [], history: [],
+  compare: [], toast: null,
+  filters: { category:"all", sub:"", priceMin:0, priceMax:250000, brands:[], colors:[], sizes:[], rating:0, sort:"popular" },
+  search: "", searchHistory: [],
+};
+
+function reducer(state, action) {
+  switch(action.type) {
+    case "NAV": return { ...state, page: action.page };
+    case "LOGIN": return { ...state, user: action.user, page: "home" };
+    case "LOGOUT": return { ...state, user: null, page: "login", cart: [], wishlist: [] };
+    case "SET_FILTER": return { ...state, filters: { ...state.filters, ...action.payload } };
+    case "RESET_FILTERS": return { ...state, filters: initState.filters };
+    case "SET_SEARCH": return { ...state, search: action.val };
+    case "ADD_CART": {
+      const exists = state.cart.find(i => i.id === action.product.id && i.selectedSize === action.size && i.selectedColor === action.color);
+      if (exists) return { ...state, cart: state.cart.map(i => i.id === action.product.id && i.selectedSize === action.size ? { ...i, qty: i.qty+1 } : i) };
+      return { ...state, cart: [...state.cart, { ...action.product, qty:1, selectedSize: action.size||"", selectedColor: action.color||action.product.color }] };
+    }
+    case "REMOVE_CART": return { ...state, cart: state.cart.filter(i => !(i.id === action.id && i.selectedSize === action.size)) };
+    case "UPDATE_QTY": return { ...state, cart: state.cart.map(i => i.id===action.id && i.selectedSize===action.size ? { ...i, qty: Math.max(1, i.qty+action.delta) } : i) };
+    case "TOGGLE_WISH": {
+      const has = state.wishlist.find(i => i.id === action.product.id);
+      return { ...state, wishlist: has ? state.wishlist.filter(i=>i.id!==action.product.id) : [...state.wishlist, action.product] };
+    }
+    case "ADD_HISTORY": {
+      const f = state.history.filter(i=>i.id!==action.product.id);
+      return { ...state, history: [action.product, ...f].slice(0,20) };
+    }
+    case "ADD_COMPARE": {
+      if (state.compare.find(i=>i.id===action.product.id)) return state;
+      if (state.compare.length >= 4) return { ...state, toast: "Max 4 products to compare" };
+      return { ...state, compare: [...state.compare, action.product] };
+    }
+    case "REMOVE_COMPARE": return { ...state, compare: state.compare.filter(i=>i.id!==action.id) };
+    case "TOAST": return { ...state, toast: action.msg };
+    case "CLEAR_TOAST": return { ...state, toast: null };
+    case "ADD_SEARCH_HISTORY": {
+      if (!action.val.trim()) return state;
+      const f = state.searchHistory.filter(s=>s!==action.val).slice(0,4);
+      return { ...state, searchHistory: [action.val, ...f] };
+    }
+    default: return state;
+  }
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+const fmt = n => "₹" + n.toLocaleString("en-IN");
+const disc = (p,m) => Math.round((1-p/m)*100);
+const stars = r => "★".repeat(Math.floor(r)) + (r%1>=.5?"½":"") + "☆".repeat(5-Math.ceil(r));
+
+// ── SHARED COMPONENTS ─────────────────────────────────────────────────────────
+function Btn({ children, variant="primary", onClick, style={}, disabled=false, small=false }) {
+  const base = {
+    fontFamily:"'DM Sans',sans-serif", fontWeight:500, cursor: disabled?"not-allowed":"pointer",
+    border:"none", borderRadius:10, transition:"all .2s", display:"inline-flex",
+    alignItems:"center", justifyContent:"center", gap:6, opacity: disabled?.5:1,
+    padding: small ? "8px 16px" : "13px 22px", fontSize: small?12:13,
+  };
+  const styles = {
+    primary: { background: T.accent, color:"#000" },
+    secondary: { background:"transparent", border:`1px solid ${T.border}`, color:T.text },
+    danger: { background:"transparent", border:`1px solid ${T.error}`, color:T.error },
+    ghost: { background:"transparent", color:T.muted, border:"none" },
+  };
+  return <button style={{...base,...styles[variant],...style}} onClick={onClick} disabled={disabled}>{children}</button>;
+}
+
+function Badge({ children, color=T.accent }) {
+  return <span style={{ background:color, color:"#000", fontSize:9, fontWeight:700, letterSpacing:.5, padding:"3px 8px", borderRadius:20, textTransform:"uppercase" }}>{children}</span>;
+}
+
+function Star({ rating }) {
+  return (
+    <span style={{ color:T.accent, fontSize:12, letterSpacing:1 }}>
+      {[1,2,3,4,5].map(i => <span key={i} style={{ opacity: i<=Math.floor(rating)?1:i-0.5<=rating?.5:.2 }}>★</span>)}
+    </span>
+  );
+}
+
+function Tag({ label }) {
+  return <span style={{ background:`${T.accent}18`, border:`1px solid ${T.accent}40`, color:T.accent, borderRadius:20, padding:"4px 12px", fontSize:11, fontWeight:500, letterSpacing:.5 }}>{label}</span>;
+}
+
+function Input({ label, type="text", value, onChange, placeholder, icon, error, right }) {
+  return (
+    <div style={{ marginBottom:20 }}>
+      {label && <label style={{ display:"block", fontSize:11, fontWeight:500, color:T.muted, letterSpacing:.8, textTransform:"uppercase", marginBottom:8 }}>{label}</label>}
+      <div style={{ position:"relative" }}>
+        {icon && <span style={{ position:"absolute", left:14, top:"50%", transform:"translateY(-50%)", color:T.muted, display:"flex" }}>{icon}</span>}
+        <input
+          type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
+          style={{ width:"100%", background:T.inputBg, border:`1px solid ${error?T.error:T.border}`, borderRadius:10, padding:icon?"12px 14px 12px 42px":"12px 14px", color:T.text, fontFamily:"'DM Sans',sans-serif", fontSize:14, outline:"none", transition:"border-color .2s" }}
+          onFocus={e=>e.target.style.borderColor=T.accent} onBlur={e=>e.target.style.borderColor=error?T.error:T.border}
+        />
+        {right && <span style={{ position:"absolute", right:14, top:"50%", transform:"translateY(-50%)" }}>{right}</span>}
+      </div>
+      {error && <p style={{ fontSize:11, color:T.error, marginTop:4 }}>{error}</p>}
+    </div>
+  );
+}
+
+function Toast({ msg, onClose }) {
+  useEffect(() => { const t = setTimeout(onClose, 3000); return () => clearTimeout(t); }, [msg]);
+  return (
+    <div style={{ position:"fixed", bottom:24, right:24, background:T.panel, border:`1px solid ${T.accent}60`, borderRadius:12, padding:"14px 20px", color:T.text, fontSize:13, zIndex:9999, animation:"slideIn .3s ease both", display:"flex", alignItems:"center", gap:10, boxShadow:"0 20px 60px rgba(0,0,0,.5)" }}>
+      <span style={{ color:T.accent }}>✦</span> {msg}
+      <button onClick={onClose} style={{ background:"none", border:"none", color:T.muted, cursor:"pointer", marginLeft:8, fontSize:16, lineHeight:1 }}>×</button>
+    </div>
+  );
+}
+
+function ProductCard({ product, onView, compact=false }) {
+  const { state, dispatch } = useContext(AppCtx);
+  const inWish = state.wishlist.find(i=>i.id===product.id);
+  const inCompare = state.compare.find(i=>i.id===product.id);
+  const discount = disc(product.price, product.mrp);
+
+  return (
+    <div style={{ background:T.panel, border:`1px solid ${T.border}`, borderRadius:16, overflow:"hidden", transition:"border-color .2s, transform .2s", cursor:"pointer", position:"relative" }}
+      onMouseEnter={e=>{e.currentTarget.style.borderColor=`${T.accent}60`;e.currentTarget.style.transform="translateY(-3px)"}}
+      onMouseLeave={e=>{e.currentTarget.style.borderColor=T.border;e.currentTarget.style.transform="translateY(0)"}}>
+      <div onClick={()=>onView(product)} style={{ padding:compact?"16px":"20px" }}>
+        {product.badge && <div style={{ position:"absolute", top:12, left:12 }}><Badge>{product.badge}</Badge></div>}
+        <button onClick={e=>{e.stopPropagation();dispatch({type:"TOGGLE_WISH",product})}} style={{ position:"absolute", top:12, right:12, background:"none", border:"none", cursor:"pointer", fontSize:18, color: inWish?T.error:T.muted, transition:"color .2s" }}>
+          {inWish?"♥":"♡"}
+        </button>
+        <div style={{ height:compact?80:110, display:"flex", alignItems:"center", justifyContent:"center", fontSize:compact?2.5:3.5, marginBottom:12, borderRadius:10, background:T.bg }}>
+          {product.img}
+        </div>
+        <div style={{ fontSize:10, color:T.muted, letterSpacing:.5, textTransform:"uppercase", marginBottom:4 }}>{product.brand}</div>
+        <div style={{ fontSize:compact?12:14, fontWeight:500, color:T.text, marginBottom:8, lineHeight:1.4, height: compact?36:40, overflow:"hidden" }}>{product.name}</div>
+        <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:8 }}>
+          <Star rating={product.rating} />
+          <span style={{ fontSize:11, color:T.muted }}>({product.reviews.toLocaleString()})</span>
+        </div>
+        <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          <span style={{ fontFamily:"'Playfair Display',serif", fontSize:compact?14:16, color:T.accent, fontWeight:700 }}>{fmt(product.price)}</span>
+          {discount > 0 && <>
+            <span style={{ fontSize:11, color:T.muted, textDecoration:"line-through" }}>{fmt(product.mrp)}</span>
+            <span style={{ fontSize:10, color:T.success||"#6fcf97", fontWeight:600 }}>-{discount}%</span>
+          </>}
+        </div>
+      </div>
+      {!compact && (
+        <div style={{ borderTop:`1px solid ${T.border}`, display:"flex" }}>
+          <button onClick={()=>{ dispatch({type:"ADD_CART",product,size:"",color:product.color}); dispatch({type:"TOAST",msg:"Added to cart ✓"}) }} style={{ flex:1, background:"none", border:"none", color:T.accent, fontFamily:"'DM Sans',sans-serif", fontSize:12, fontWeight:500, padding:"10px", cursor:"pointer", borderRight:`1px solid ${T.border}`, transition:"background .2s" }}
+            onMouseEnter={e=>e.currentTarget.style.background=`${T.accent}10`} onMouseLeave={e=>e.currentTarget.style.background="none"}>
+            + Cart
+          </button>
+          <button onClick={()=>{ dispatch({type:"ADD_COMPARE",product}); dispatch({type:"TOAST",msg:inCompare?"Already in compare":"Added to compare"}) }} style={{ flex:1, background:"none", border:"none", color: inCompare?T.accent:T.muted, fontFamily:"'DM Sans',sans-serif", fontSize:12, fontWeight:500, padding:"10px", cursor:"pointer", transition:"background .2s" }}
+            onMouseEnter={e=>e.currentTarget.style.background=`${T.accent}10`} onMouseLeave={e=>e.currentTarget.style.background="none"}>
+            ⊡ Compare
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── LOGIN PAGE ────────────────────────────────────────────────────────────────
+function LoginPage() {
+  const { dispatch } = useContext(AppCtx);
+  const [email, setEmail] = useState("");
+  const [pass, setPass] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [mode, setMode] = useState("login"); // login | signup
+  const [name, setName] = useState("");
+  const [success, setSuccess] = useState(false);
+
+  function submit() {
+    const e = {};
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Please enter a valid email address.";
+    if (!pass || pass.length < 6) e.pass = "Password must be at least 6 characters.";
+    if (mode==="signup" && !name.trim()) e.name = "Please enter your name.";
+    setErrors(e);
+    if (Object.keys(e).length === 0) {
+      setSuccess(true);
+      setTimeout(() => dispatch({ type:"LOGIN", user:{ name: name||email.split("@")[0], email } }), 1500);
+    }
+  }
+
+  const cards = [
+    { emoji:"👟", name:"Premium Sneakers", price:"₹4,299", bg:"linear-gradient(135deg,#1e3a2f,#2d5a3d)", badge:"New" },
+    { emoji:"⌚", name:"Smart Watch Pro", price:"₹12,999", bg:"linear-gradient(135deg,#2a1f3d,#4a3060)" },
+    { emoji:"🎧", name:"ANC Headphones", price:"₹8,499", bg:"linear-gradient(135deg,#3a2010,#6a3a1a)", badge:"-20%" },
+  ];
+
+  return (
+    <div style={{ display:"flex", minHeight:"100vh", overflow:"hidden", background:T.bg }}>
+      {/* LEFT */}
+      <div style={{ flex:1.1, position:"relative", display:"flex", flexDirection:"column", justifyContent:"flex-end", padding:60, overflow:"hidden" }}>
+        <div style={{ position:"absolute", inset:0, background:`radial-gradient(ellipse at 30% 20%,rgba(232,194,122,.12) 0%,transparent 60%),radial-gradient(ellipse at 80% 80%,rgba(180,120,60,.08) 0%,transparent 55%),${T.bg}` }} />
+        <div style={{ position:"absolute", inset:0, backgroundImage:`linear-gradient(rgba(232,194,122,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(232,194,122,.04) 1px,transparent 1px)`, backgroundSize:"60px 60px" }} />
+        <div style={{ position:"absolute", top:"50%", left:"50%", transform:"translate(-50%,-55%)", width:340, height:340 }}>
+          {cards.map((c,i) => (
+            <div key={i} className={`float${i+1}`} style={{ position:"absolute", ...[{top:0,left:0},{top:30,right:0},{bottom:0,left:"50%",transform:"translateX(-50%)"}][i], background:T.panel, border:`1px solid ${T.border}`, borderRadius:16, padding:18, width:160, boxShadow:"0 20px 60px rgba(0,0,0,.5)" }}>
+              {c.badge && <div style={{ position:"absolute", top:-8, right:-8 }}><Badge>{c.badge}</Badge></div>}
+              <div style={{ height:80, borderRadius:10, marginBottom:10, display:"flex", alignItems:"center", justifyContent:"center", fontSize:"2rem", background:c.bg }}>{c.emoji}</div>
+              <div style={{ fontSize:11, fontWeight:500, color:T.text, marginBottom:4 }}>{c.name}</div>
+              <div style={{ fontSize:13, fontWeight:500, color:T.accent }}>{c.price}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ position:"relative", zIndex:2 }}>
+          <div style={{ display:"inline-flex", alignItems:"center", gap:8, background:"rgba(232,194,122,.1)", border:"1px solid rgba(232,194,122,.25)", borderRadius:40, padding:"6px 14px", marginBottom:24, fontSize:11, fontWeight:500, color:T.accent, letterSpacing:1, textTransform:"uppercase" }}>
+            <span style={{ width:6, height:6, background:T.accent, borderRadius:"50%", animation:"pulse 2s ease-in-out infinite", display:"inline-block" }} /> E-Commerce Catalog
+          </div>
+          <h1 style={{ fontFamily:"'Playfair Display',serif", fontSize:"clamp(2.2rem,3.5vw,3.2rem)", fontWeight:700, lineHeight:1.15, marginBottom:16, color:T.text }}>
+            Discover. <span style={{ color:T.accent }}>Compare.</span><br/>Shop Smarter.
+          </h1>
+          <p style={{ fontSize:14, color:T.muted, lineHeight:1.7, maxWidth:360, marginBottom:36 }}>A structured digital catalog that connects you to thousands of products with real-time inventory, rich descriptions, and seamless ordering.</p>
+          <div style={{ display:"flex", gap:36 }}>
+            {[["50K+","Products"],["200+","Brands"],["4.9★","Rating"]].map(([n,l])=>(
+              <div key={l}>
+                <div style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.6rem", fontWeight:700, color:T.accent }}>{n}</div>
+                <div style={{ fontSize:11, color:T.muted, letterSpacing:.5, textTransform:"uppercase", marginTop:2 }}>{l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* RIGHT */}
+      <div style={{ width:460, minHeight:"100vh", background:T.panel, borderLeft:`1px solid ${T.border}`, display:"flex", flexDirection:"column", justifyContent:"center", alignItems:"center", padding:"60px 50px", position:"relative", animation:"slideIn .7s cubic-bezier(.16,1,.3,1) both" }}>
+        <div style={{ position:"absolute", top:0, right:0, width:100, height:100, borderTop:`2px solid ${T.accent}`, borderRight:`2px solid ${T.accent}`, opacity:.3 }} />
+        <div style={{ position:"absolute", bottom:0, left:0, width:60, height:60, borderBottom:`2px solid ${T.accent}`, borderLeft:`2px solid ${T.accent}`, opacity:.15 }} />
+
+        <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:44, alignSelf:"flex-start" }}>
+          <div style={{ width:38, height:38, background:T.accent, borderRadius:10, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18 }}>🛍</div>
+          <span style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.4rem", fontWeight:700, color:T.text }}>ShopNest</span>
+        </div>
+
+        <div style={{ alignSelf:"flex-start", marginBottom:32 }}>
+          <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.9rem", fontWeight:700, color:T.text, marginBottom:6 }}>{mode==="login"?"Welcome back":"Create account"}</h2>
+          <p style={{ fontSize:13, color:T.muted }}>{mode==="login"?"Sign in to your account to continue shopping":"Join ShopNest — it's free"}</p>
+        </div>
+
+        <div style={{ width:"100%" }}>
+          {mode==="signup" && <Input label="Full Name" value={name} onChange={setName} placeholder="Your name" error={errors.name} />}
+          <Input label="Email Address" type="email" value={email} onChange={setEmail} placeholder="you@example.com" error={errors.email}
+            icon={<svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>} />
+          <Input label="Password" type={showPass?"text":"password"} value={pass} onChange={setPass} placeholder="Enter your password" error={errors.pass}
+            icon={<svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>}
+            right={<button onClick={()=>setShowPass(!showPass)} style={{ background:"none", border:"none", cursor:"pointer", color:T.muted, display:"flex" }}><svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>} />
+
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+            <label style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", fontSize:13, color:T.muted }}>
+              <input type="checkbox" style={{ accentColor:T.accent }} /> Remember me
+            </label>
+            <a href="#" style={{ fontSize:13, color:T.accent, textDecoration:"none" }}>Forgot password?</a>
+          </div>
+
+          <Btn onClick={submit} style={{ width:"100%", marginBottom:20 }}>{mode==="login"?"Sign In →":"Create Account →"}</Btn>
+
+          <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
+            <div style={{ flex:1, height:1, background:T.border }} />
+            <span style={{ fontSize:11, color:T.muted, textTransform:"uppercase", letterSpacing:.5 }}>or</span>
+            <div style={{ flex:1, height:1, background:T.border }} />
+          </div>
+
+          <Btn variant="secondary" onClick={()=>{ dispatch({type:"LOGIN",user:{name:"Guest",email:"guest@shopnest.in"}}) }} style={{ width:"100%", marginBottom:28 }}>
+            👤 Continue as Guest
+          </Btn>
+
+          <p style={{ textAlign:"center", fontSize:13, color:T.muted }}>
+            {mode==="login" ? <>Don't have an account? <button onClick={()=>setMode("signup")} style={{ background:"none", border:"none", color:T.accent, cursor:"pointer", fontWeight:500, fontSize:13 }}>Create one free</button></>
+            : <>Already have an account? <button onClick={()=>setMode("login")} style={{ background:"none", border:"none", color:T.accent, cursor:"pointer", fontWeight:500, fontSize:13 }}>Sign in</button></>}
+          </p>
+        </div>
+      </div>
+
+      {success && (
+        <div style={{ position:"fixed", inset:0, background:"rgba(13,13,13,.95)", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", zIndex:100 }}>
+          <div style={{ width:72, height:72, background:"rgba(232,194,122,.12)", border:`2px solid ${T.accent}`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:28, marginBottom:20, animation:"popIn .5s cubic-bezier(.34,1.56,.64,1) both" }}>✓</div>
+          <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.5rem", color:T.text, marginBottom:8 }}>You're in!</h3>
+          <p style={{ fontSize:13, color:T.muted }}>Redirecting to your catalog…</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── NAVBAR ────────────────────────────────────────────────────────────────────
+function Navbar() {
+  const { state, dispatch } = useContext(AppCtx);
+  const [searchVal, setSearchVal] = useState(state.search);
+  const [showSugg, setShowSugg] = useState(false);
+
+  const suggestions = searchVal.length > 1
+    ? PRODUCTS_RAW.filter(p => p.name.toLowerCase().includes(searchVal.toLowerCase()) || p.brand.toLowerCase().includes(searchVal.toLowerCase())).slice(0,5)
+    : [];
+
+  function doSearch(v) {
+    const val = v || searchVal;
+    dispatch({ type:"SET_SEARCH", val });
+    dispatch({ type:"ADD_SEARCH_HISTORY", val });
+    dispatch({ type:"NAV", page:"shop" });
+    setShowSugg(false);
+  }
+
+  return (
+    <nav style={{ position:"sticky", top:0, zIndex:500, background:`${T.panel}ee`, borderBottom:`1px solid ${T.border}`, backdropFilter:"blur(12px)", padding:"0 32px", display:"flex", alignItems:"center", gap:20, height:64 }}>
+      <div style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", flexShrink:0 }} onClick={()=>dispatch({type:"NAV",page:"home"})}>
+        <div style={{ width:32, height:32, background:T.accent, borderRadius:8, display:"flex", alignItems:"center", justifyContent:"center", fontSize:16 }}>🛍</div>
+        <span style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.2rem", fontWeight:700, color:T.text }}>ShopNest</span>
+      </div>
+
+      <div style={{ flex:1, position:"relative" }}>
+        <div style={{ display:"flex", background:T.inputBg, border:`1px solid ${T.border}`, borderRadius:10, overflow:"hidden" }}>
+          <input
+            value={searchVal} onChange={e=>{ setSearchVal(e.target.value); setShowSugg(true); }}
+            onFocus={()=>setShowSugg(true)} onBlur={()=>setTimeout(()=>setShowSugg(false),200)}
+            onKeyDown={e=>e.key==="Enter"&&doSearch()}
+            placeholder="Search for products, brands…"
+            style={{ flex:1, background:"none", border:"none", outline:"none", padding:"10px 14px", color:T.text, fontFamily:"'DM Sans',sans-serif", fontSize:13 }}
+          />
+          <button onClick={()=>doSearch()} style={{ background:T.accent, border:"none", padding:"0 18px", cursor:"pointer", color:"#000", fontSize:15 }}>🔍</button>
+        </div>
+        {showSugg && (suggestions.length > 0 || state.searchHistory.length > 0) && (
+          <div style={{ position:"absolute", top:"calc(100% + 6px)", left:0, right:0, background:T.panel, border:`1px solid ${T.border}`, borderRadius:10, zIndex:600, overflow:"hidden" }}>
+            {state.searchHistory.length>0 && !searchVal && (
+              <div style={{ padding:"8px 14px", fontSize:10, color:T.muted, letterSpacing:.5, textTransform:"uppercase", borderBottom:`1px solid ${T.border}` }}>Recent</div>
+            )}
+            {(searchVal ? suggestions.map(p=>({ label:p.name, sub:p.brand })) : state.searchHistory.map(s=>({ label:s, sub:"Recent" }))).map((s,i)=>(
+              <div key={i} onMouseDown={()=>doSearch(s.label)} style={{ padding:"10px 14px", cursor:"pointer", display:"flex", justifyContent:"space-between", transition:"background .15s" }}
+                onMouseEnter={e=>e.currentTarget.style.background=T.inputBg} onMouseLeave={e=>e.currentTarget.style.background="none"}>
+                <span style={{ fontSize:13, color:T.text }}>{s.label}</span>
+                <span style={{ fontSize:11, color:T.muted }}>{s.sub}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div style={{ display:"flex", alignItems:"center", gap:6, flexShrink:0 }}>
+        {[
+          { icon:"🏠", page:"home", label:"Home" },
+          { icon:"🛒", page:"cart", label:`Cart${state.cart.length?` (${state.cart.reduce((s,i)=>s+i.qty,0)})`:""}` },
+          { icon:"♡", page:"wishlist", label:`Wish${state.wishlist.length?` (${state.wishlist.length})`:""}`  },
+          { icon:"⏱", page:"history", label:"History" },
+        ].map(({icon,page,label})=>(
+          <button key={page} onClick={()=>dispatch({type:"NAV",page})} style={{ background:"none", border:`1px solid ${state.page===page?T.accent:T.border}`, borderRadius:8, padding:"6px 12px", cursor:"pointer", color:state.page===page?T.accent:T.muted, display:"flex", alignItems:"center", gap:5, fontSize:12, fontFamily:"'DM Sans',sans-serif", transition:"all .2s", whiteSpace:"nowrap" }}>
+            {icon} {label}
+          </button>
+        ))}
+        {state.compare.length>0 && (
+          <button onClick={()=>dispatch({type:"NAV",page:"compare"})} style={{ background:`${T.accent}18`, border:`1px solid ${T.accent}`, borderRadius:8, padding:"6px 12px", cursor:"pointer", color:T.accent, fontSize:12, fontFamily:"'DM Sans',sans-serif" }}>
+            ⊡ Compare ({state.compare.length})
+          </button>
+        )}
+        <div style={{ display:"flex", alignItems:"center", gap:8, marginLeft:8, paddingLeft:12, borderLeft:`1px solid ${T.border}` }}>
+          <div style={{ width:30, height:30, background:`${T.accent}30`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13 }}>👤</div>
+          <div>
+            <div style={{ fontSize:12, fontWeight:500, color:T.text }}>{state.user?.name}</div>
+            <button onClick={()=>dispatch({type:"LOGOUT"})} style={{ background:"none", border:"none", fontSize:10, color:T.muted, cursor:"pointer", padding:0, fontFamily:"'DM Sans',sans-serif" }}>Sign out</button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+// ── HOME PAGE ─────────────────────────────────────────────────────────────────
+function HomePage() {
+  const { dispatch } = useContext(AppCtx);
+  const [detailProduct, setDetailProduct] = useState(null);
+
+  const featured = PRODUCTS_RAW.filter(p=>p.badge).slice(0,4);
+  const trending = PRODUCTS_RAW.sort(()=>Math.random()-.5).slice(0,8);
+
+  if (detailProduct) return <ProductDetail product={detailProduct} onBack={()=>setDetailProduct(null)} />;
+
+  return (
+    <div>
+      {/* Hero */}
+      <div style={{ background:`radial-gradient(ellipse at 20% 50%,rgba(232,194,122,.08) 0%,transparent 60%),${T.bg}`, padding:"80px 40px", textAlign:"center", borderBottom:`1px solid ${T.border}`, position:"relative", overflow:"hidden" }}>
+        <div style={{ position:"absolute", inset:0, backgroundImage:`linear-gradient(rgba(232,194,122,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(232,194,122,.03) 1px,transparent 1px)`, backgroundSize:"80px 80px" }} />
+        <div style={{ position:"relative", zIndex:1 }}>
+          <Tag label="✦ Summer Sale — Up to 70% Off" />
+          <h1 style={{ fontFamily:"'Playfair Display',serif", fontSize:"clamp(2.5rem,5vw,4.5rem)", fontWeight:700, color:T.text, margin:"24px 0 16px", lineHeight:1.1 }}>
+            Curated Products,<br/><span style={{ color:T.accent }}>Extraordinary Prices.</span>
+          </h1>
+          <p style={{ fontSize:16, color:T.muted, maxWidth:500, margin:"0 auto 36px" }}>Browse 50,000+ products across electronics, fashion, home & more. Compare. Decide. Save.</p>
+          <div style={{ display:"flex", gap:12, justifyContent:"center" }}>
+            <Btn onClick={()=>dispatch({type:"NAV",page:"shop"})} style={{ fontSize:15, padding:"14px 32px" }}>Shop Now →</Btn>
+            <Btn variant="secondary" onClick={()=>dispatch({type:"NAV",page:"shop"})} style={{ fontSize:15, padding:"14px 32px" }}>View Deals</Btn>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ maxWidth:1280, margin:"0 auto", padding:"48px 32px" }}>
+        {/* Categories */}
+        <section style={{ marginBottom:56 }}>
+          <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.8rem", color:T.text, marginBottom:24 }}>Shop by Category</h2>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))", gap:12 }}>
+            {CATEGORIES.filter(c=>c.id!=="all").map(cat=>(
+              <button key={cat.id} onClick={()=>{ dispatch({type:"SET_FILTER",payload:{category:cat.id,sub:""}}); dispatch({type:"NAV",page:"shop"}) }}
+                style={{ background:T.panel, border:`1px solid ${T.border}`, borderRadius:14, padding:"20px 16px", cursor:"pointer", textAlign:"center", transition:"all .2s", display:"flex", flexDirection:"column", alignItems:"center", gap:8 }}
+                onMouseEnter={e=>{ e.currentTarget.style.borderColor=`${T.accent}80`; e.currentTarget.style.background=`${T.accent}08` }}
+                onMouseLeave={e=>{ e.currentTarget.style.borderColor=T.border; e.currentTarget.style.background=T.panel }}>
+                <span style={{ fontSize:"2rem" }}>{cat.icon}</span>
+                <span style={{ fontSize:13, color:T.text, fontWeight:500 }}>{cat.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Featured */}
+        <section style={{ marginBottom:56 }}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+            <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.8rem", color:T.text }}>Featured Deals</h2>
+            <Btn variant="secondary" small onClick={()=>dispatch({type:"NAV",page:"shop"})}>View All →</Btn>
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(220px,1fr))", gap:16 }}>
+            {featured.map(p=><ProductCard key={p.id} product={p} onView={setDetailProduct} />)}
+          </div>
+        </section>
+
+        {/* Trending */}
+        <section>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+            <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.8rem", color:T.text }}>Trending Now</h2>
+            <Btn variant="secondary" small onClick={()=>dispatch({type:"NAV",page:"shop"})}>Browse All →</Btn>
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))", gap:14 }}>
+            {trending.map(p=><ProductCard key={p.id} product={p} onView={setDetailProduct} />)}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// ── SHOP PAGE ─────────────────────────────────────────────────────────────────
+function ShopPage() {
+  const { state, dispatch } = useContext(AppCtx);
+  const [detailProduct, setDetailProduct] = useState(null);
+  const [showFilters, setShowFilters] = useState(true);
+
+  const f = state.filters;
+  const filtered = PRODUCTS_RAW.filter(p => {
+    if (f.category !== "all" && p.category !== f.category) return false;
+    if (f.sub && p.sub !== f.sub) return false;
+    if (p.price < f.priceMin || p.price > f.priceMax) return false;
+    if (f.brands.length && !f.brands.includes(p.brand)) return false;
+    if (f.colors.length && !f.colors.some(c=>p.colors.includes(c))) return false;
+    if (f.sizes.length && p.sizes.length && !f.sizes.some(s=>p.sizes.includes(s))) return false;
+    if (f.rating && p.rating < f.rating) return false;
+    if (state.search) { const q=state.search.toLowerCase(); if (!p.name.toLowerCase().includes(q) && !p.brand.toLowerCase().includes(q) && !p.category.includes(q)) return false; }
+    return true;
+  }).sort((a,b) => {
+    if (f.sort==="price_asc") return a.price-b.price;
+    if (f.sort==="price_desc") return b.price-a.price;
+    if (f.sort==="rating") return b.rating-a.rating;
+    if (f.sort==="newest") return b.id-a.id;
+    return b.reviews-a.reviews;
+  });
+
+  function toggleArr(key, val) {
+    const arr = f[key];
+    dispatch({ type:"SET_FILTER", payload:{ [key]: arr.includes(val) ? arr.filter(x=>x!==val) : [...arr,val] } });
+  }
+
+  if (detailProduct) return <ProductDetail product={detailProduct} onBack={()=>setDetailProduct(null)} />;
+
+  return (
+    <div style={{ display:"flex", minHeight:"calc(100vh - 64px)" }}>
+      {/* Filter Panel */}
+      {showFilters && (
+        <aside style={{ width:260, flexShrink:0, borderRight:`1px solid ${T.border}`, padding:"24px 20px", overflowY:"auto", maxHeight:"calc(100vh - 64px)", position:"sticky", top:64 }}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+            <span style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.1rem", color:T.text }}>Filters</span>
+            <button onClick={()=>dispatch({type:"RESET_FILTERS"})} style={{ background:"none", border:"none", color:T.accent, cursor:"pointer", fontSize:11, fontFamily:"'DM Sans',sans-serif" }}>Reset all</button>
+          </div>
+
+          {/* Category */}
+          <FilterSection title="Category">
+            {CATEGORIES.map(c=>(
+              <label key={c.id} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", marginBottom:8 }}>
+                <input type="radio" name="cat" checked={f.category===c.id} onChange={()=>dispatch({type:"SET_FILTER",payload:{category:c.id,sub:""}})} style={{ accentColor:T.accent }} />
+                <span style={{ fontSize:13, color:f.category===c.id?T.accent:T.text }}>{c.icon} {c.label}</span>
+              </label>
+            ))}
+          </FilterSection>
+
+          {/* Sub-category */}
+          {f.category!=="all" && (CATEGORIES.find(c=>c.id===f.category)?.sub||[]).length>0 && (
+            <FilterSection title="Sub-category">
+              {(CATEGORIES.find(c=>c.id===f.category)?.sub||[]).map(s=>(
+                <label key={s} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", marginBottom:8 }}>
+                  <input type="radio" name="sub" checked={f.sub===s} onChange={()=>dispatch({type:"SET_FILTER",payload:{sub:f.sub===s?"":s}})} style={{ accentColor:T.accent }} />
+                  <span style={{ fontSize:13, color:f.sub===s?T.accent:T.text }}>{s}</span>
+                </label>
+              ))}
+            </FilterSection>
+          )}
+
+          {/* Price */}
+          <FilterSection title="Price Range">
+            <div style={{ display:"flex", gap:8, marginBottom:8 }}>
+              <input type="number" value={f.priceMin} onChange={e=>dispatch({type:"SET_FILTER",payload:{priceMin:+e.target.value}})} placeholder="Min" style={{ flex:1, background:T.inputBg, border:`1px solid ${T.border}`, borderRadius:6, padding:"6px 8px", color:T.text, fontSize:12, outline:"none", fontFamily:"'DM Sans',sans-serif" }} />
+              <input type="number" value={f.priceMax} onChange={e=>dispatch({type:"SET_FILTER",payload:{priceMax:+e.target.value}})} placeholder="Max" style={{ flex:1, background:T.inputBg, border:`1px solid ${T.border}`, borderRadius:6, padding:"6px 8px", color:T.text, fontSize:12, outline:"none", fontFamily:"'DM Sans',sans-serif" }} />
+            </div>
+            <input type="range" min="0" max="250000" value={f.priceMax} onChange={e=>dispatch({type:"SET_FILTER",payload:{priceMax:+e.target.value}})} style={{ width:"100%", accentColor:T.accent }} />
+            <div style={{ fontSize:11, color:T.muted, textAlign:"right" }}>Up to {fmt(f.priceMax)}</div>
+          </FilterSection>
+
+          {/* Brand */}
+          <FilterSection title="Brand">
+            {BRANDS.map(b=>(
+              <label key={b} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", marginBottom:8 }}>
+                <input type="checkbox" checked={f.brands.includes(b)} onChange={()=>toggleArr("brands",b)} style={{ accentColor:T.accent }} />
+                <span style={{ fontSize:13, color:f.brands.includes(b)?T.accent:T.text }}>{b}</span>
+              </label>
+            ))}
+          </FilterSection>
+
+          {/* Rating */}
+          <FilterSection title="Min Rating">
+            {[4,3,2].map(r=>(
+              <label key={r} style={{ display:"flex", alignItems:"center", gap:8, cursor:"pointer", marginBottom:8 }}>
+                <input type="radio" name="rating" checked={f.rating===r} onChange={()=>dispatch({type:"SET_FILTER",payload:{rating:f.rating===r?0:r}})} style={{ accentColor:T.accent }} />
+                <span style={{ fontSize:13, color:f.rating===r?T.accent:T.text }}><span style={{ color:T.accent }}>{"★".repeat(r)}</span> & above</span>
+              </label>
+            ))}
+          </FilterSection>
+
+          {/* Color */}
+          <FilterSection title="Colour">
+            <div style={{ display:"flex", flexWrap:"wrap", gap:8 }}>
+              {COLORS.map(c=>{
+                const colorMap = { Black:"#1a1a1a",White:"#f5f5f5",Red:"#c0392b",Blue:"#2980b9",Green:"#27ae60",Gold:"#f1c40f",Silver:"#bdc3c7",Pink:"#e91e8c" };
+                return (
+                  <button key={c} onClick={()=>toggleArr("colors",c)} title={c} style={{ width:24, height:24, borderRadius:"50%", background:colorMap[c]||"#666", border:`2px solid ${f.colors.includes(c)?T.accent:T.border}`, cursor:"pointer", transition:"border .2s" }} />
+                );
+              })}
+            </div>
+          </FilterSection>
+
+          {/* Size */}
+          <FilterSection title="Size">
+            <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
+              {SIZES.map(s=>(
+                <button key={s} onClick={()=>toggleArr("sizes",s)} style={{ padding:"4px 10px", borderRadius:6, border:`1px solid ${f.sizes.includes(s)?T.accent:T.border}`, background:f.sizes.includes(s)?`${T.accent}18`:"none", color:f.sizes.includes(s)?T.accent:T.muted, fontSize:12, cursor:"pointer", transition:"all .15s" }}>{s}</button>
+              ))}
+            </div>
+          </FilterSection>
+        </aside>
+      )}
+
+      {/* Product Grid */}
+      <div style={{ flex:1, padding:"24px 28px", overflowY:"auto" }}>
+        {/* Toolbar */}
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24, flexWrap:"wrap", gap:12 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+            <button onClick={()=>setShowFilters(!showFilters)} style={{ background:T.panel, border:`1px solid ${T.border}`, borderRadius:8, padding:"7px 14px", cursor:"pointer", color:T.text, fontSize:12, fontFamily:"'DM Sans',sans-serif" }}>
+              {showFilters?"◀ Hide":"▶ Filters"}
+            </button>
+            <span style={{ fontSize:13, color:T.muted }}>{filtered.length} products</span>
+            {state.search && <Tag label={`"${state.search}"`} />}
+          </div>
+          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+            <span style={{ fontSize:12, color:T.muted }}>Sort:</span>
+            <select value={f.sort} onChange={e=>dispatch({type:"SET_FILTER",payload:{sort:e.target.value}})}
+              style={{ background:T.inputBg, border:`1px solid ${T.border}`, borderRadius:8, padding:"7px 12px", color:T.text, fontFamily:"'DM Sans',sans-serif", fontSize:12, outline:"none", cursor:"pointer" }}>
+              <option value="popular">Most Popular</option>
+              <option value="rating">Top Rated</option>
+              <option value="newest">Newest</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
+          </div>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div style={{ textAlign:"center", padding:"80px 0" }}>
+            <div style={{ fontSize:"3rem", marginBottom:16 }}>🔍</div>
+            <h3 style={{ fontFamily:"'Playfair Display',serif", color:T.text, marginBottom:8 }}>No products found</h3>
+            <p style={{ color:T.muted, marginBottom:20 }}>Try adjusting filters or search query</p>
+            <Btn variant="secondary" small onClick={()=>{ dispatch({type:"RESET_FILTERS"}); dispatch({type:"SET_SEARCH",val:""}) }}>Clear Filters</Btn>
+          </div>
+        ) : (
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(210px,1fr))", gap:16 }}>
+            {filtered.map(p=>(
+              <div key={p.id} onClick={()=>dispatch({type:"ADD_HISTORY",product:p})} style={{ display:"contents" }}>
+                <ProductCard product={p} onView={setDetailProduct} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FilterSection({ title, children }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div style={{ marginBottom:24, borderBottom:`1px solid ${T.border}`, paddingBottom:20 }}>
+      <button onClick={()=>setOpen(!open)} style={{ display:"flex", justifyContent:"space-between", width:"100%", background:"none", border:"none", cursor:"pointer", color:T.text, fontWeight:500, fontSize:12, letterSpacing:.5, textTransform:"uppercase", marginBottom: open?12:0, padding:0, fontFamily:"'DM Sans',sans-serif" }}>
+        {title} <span style={{ color:T.muted }}>{open?"▾":"▸"}</span>
+      </button>
+      {open && children}
+    </div>
+  );
+}
+
+// ── PRODUCT DETAIL ────────────────────────────────────────────────────────────
+function ProductDetail({ product, onBack }) {
+  const { state, dispatch } = useContext(AppCtx);
+  const [selectedSize, setSelectedSize] = useState(product.sizes[0]||"");
+  const [selectedColor, setSelectedColor] = useState(product.color);
+  const [qty, setQty] = useState(1);
+  const [tab, setTab] = useState("overview");
+  const inWish = state.wishlist.find(i=>i.id===product.id);
+
+  const reviews_sample = [
+    { name:"Rohan M.", rating:5, date:"May 2024", text:"Absolutely love this product! Build quality is top-notch and delivery was super fast." },
+    { name:"Priya S.", rating:4, date:"Apr 2024", text:"Good value for money. Works as described. Would recommend to others." },
+    { name:"Aakash K.", rating:5, date:"Mar 2024", text:"Exceeded my expectations! The design is sleek and performance is impressive." },
+  ];
+
+  const related = PRODUCTS_RAW.filter(p=>p.category===product.category && p.id!==product.id).slice(0,4);
+
+  return (
+    <div style={{ maxWidth:1100, margin:"0 auto", padding:"40px 32px", animation:"fadeIn .4s ease both" }}>
+      <button onClick={onBack} style={{ display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:T.muted, cursor:"pointer", fontSize:13, fontFamily:"'DM Sans',sans-serif", marginBottom:28 }}>
+        ← Back to results
+      </button>
+
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:48, marginBottom:56 }}>
+        {/* Image */}
+        <div>
+          <div style={{ background:T.panel, border:`1px solid ${T.border}`, borderRadius:20, height:360, display:"flex", alignItems:"center", justifyContent:"center", fontSize:"7rem", marginBottom:16 }}>
+            {product.img}
+          </div>
+          <div style={{ display:"flex", gap:10 }}>
+            {[...Array(4)].map((_,i)=>(
+              <div key={i} style={{ flex:1, height:70, background:T.panel, border:`1px solid ${i===0?T.accent:T.border}`, borderRadius:10, display:"flex", alignItems:"center", justifyContent:"center", fontSize:"1.5rem", cursor:"pointer" }}>
+                {product.img}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Info */}
+        <div>
+          <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12 }}>
+            <span style={{ fontSize:11, color:T.muted, textTransform:"uppercase", letterSpacing:.5 }}>{product.brand}</span>
+            {product.badge && <Badge>{product.badge}</Badge>}
+          </div>
+          <h1 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.9rem", color:T.text, marginBottom:12, lineHeight:1.25 }}>{product.name}</h1>
+          <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:16 }}>
+            <Star rating={product.rating} />
+            <span style={{ fontSize:13, color:T.muted }}>{product.rating} ({product.reviews.toLocaleString()} reviews)</span>
+          </div>
+          <div style={{ display:"flex", alignItems:"baseline", gap:12, marginBottom:24 }}>
+            <span style={{ fontFamily:"'Playfair Display',serif", fontSize:"2.2rem", color:T.accent, fontWeight:700 }}>{fmt(product.price)}</span>
+            {product.mrp > product.price && <>
+              <span style={{ fontSize:16, color:T.muted, textDecoration:"line-through" }}>{fmt(product.mrp)}</span>
+              <Badge color="#1a3a1a"><span style={{ color:"#6fcf97" }}>-{disc(product.price,product.mrp)}%</span></Badge>
+            </>}
+          </div>
+
+          <p style={{ fontSize:14, color:T.muted, lineHeight:1.7, marginBottom:24, borderBottom:`1px solid ${T.border}`, paddingBottom:24 }}>{product.desc}</p>
+
+          {product.colors.length > 0 && (
+            <div style={{ marginBottom:20 }}>
+              <div style={{ fontSize:11, color:T.muted, letterSpacing:.5, textTransform:"uppercase", marginBottom:10 }}>Colour — <span style={{ color:T.text }}>{selectedColor}</span></div>
+              <div style={{ display:"flex", gap:8 }}>
+                {product.colors.map(c=>{
+                  const colorMap = { Black:"#1a1a1a",White:"#f5f5f5",Red:"#c0392b",Blue:"#2980b9",Green:"#27ae60",Gold:"#f1c40f",Silver:"#bdc3c7",Pink:"#e91e8c",Brown:"#8b4513" };
+                  return <button key={c} onClick={()=>setSelectedColor(c)} title={c} style={{ width:30, height:30, borderRadius:"50%", background:colorMap[c]||"#888", border:`3px solid ${selectedColor===c?T.accent:T.border}`, cursor:"pointer" }} />;
+                })}
+              </div>
+            </div>
+          )}
+
+          {product.sizes.length > 0 && (
+            <div style={{ marginBottom:24 }}>
+              <div style={{ fontSize:11, color:T.muted, letterSpacing:.5, textTransform:"uppercase", marginBottom:10 }}>Size</div>
+              <div style={{ display:"flex", gap:8 }}>
+                {product.sizes.map(s=>(
+                  <button key={s} onClick={()=>setSelectedSize(s)} style={{ padding:"8px 14px", borderRadius:8, border:`1px solid ${selectedSize===s?T.accent:T.border}`, background:selectedSize===s?`${T.accent}18`:"none", color:selectedSize===s?T.accent:T.text, cursor:"pointer", fontSize:13, transition:"all .15s" }}>{s}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:20 }}>
+            <div style={{ display:"flex", alignItems:"center", border:`1px solid ${T.border}`, borderRadius:10, overflow:"hidden" }}>
+              <button onClick={()=>setQty(Math.max(1,qty-1))} style={{ background:"none", border:"none", padding:"10px 16px", color:T.text, cursor:"pointer", fontSize:16 }}>−</button>
+              <span style={{ padding:"0 16px", fontSize:14, color:T.text, borderLeft:`1px solid ${T.border}`, borderRight:`1px solid ${T.border}` }}>{qty}</span>
+              <button onClick={()=>setQty(qty+1)} style={{ background:"none", border:"none", padding:"10px 16px", color:T.text, cursor:"pointer", fontSize:16 }}>+</button>
+            </div>
+            <Btn onClick={()=>{ dispatch({type:"ADD_CART",product,size:selectedSize,color:selectedColor}); dispatch({type:"TOAST",msg:"Added to cart ✓"}) }} style={{ flex:1 }}>🛒 Add to Cart</Btn>
+            <button onClick={()=>dispatch({type:"TOGGLE_WISH",product})} style={{ width:44, height:44, borderRadius:10, background:"none", border:`1px solid ${T.border}`, color:inWish?T.error:T.muted, fontSize:20, cursor:"pointer", transition:"all .2s" }}>{inWish?"♥":"♡"}</button>
+          </div>
+
+          <div style={{ display:"flex", gap:8 }}>
+            <Btn variant="secondary" small onClick={()=>{ dispatch({type:"ADD_COMPARE",product}); dispatch({type:"TOAST",msg:"Added to compare"}) }}>⊡ Add to Compare</Btn>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div style={{ borderBottom:`1px solid ${T.border}`, display:"flex", gap:0, marginBottom:32 }}>
+        {["overview","reviews","specs"].map(t=>(
+          <button key={t} onClick={()=>setTab(t)} style={{ background:"none", border:"none", borderBottom:`2px solid ${tab===t?T.accent:"transparent"}`, padding:"14px 24px", color:tab===t?T.accent:T.muted, cursor:"pointer", fontFamily:"'DM Sans',sans-serif", fontSize:13, fontWeight:500, letterSpacing:.3, textTransform:"capitalize", transition:"all .2s" }}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {tab==="overview" && (
+        <div style={{ color:T.muted, fontSize:14, lineHeight:1.8 }}>
+          <p style={{ marginBottom:16 }}>{product.desc}</p>
+          <p>This is a premium {product.name.toLowerCase()} from {product.brand}. Known for exceptional build quality and performance, this product combines cutting-edge technology with everyday usability. Whether you're a professional or an enthusiast, this product delivers on every front.</p>
+        </div>
+      )}
+      {tab==="reviews" && (
+        <div>
+          <div style={{ display:"flex", alignItems:"center", gap:24, marginBottom:32, padding:24, background:T.panel, borderRadius:16, border:`1px solid ${T.border}` }}>
+            <div style={{ textAlign:"center" }}>
+              <div style={{ fontFamily:"'Playfair Display',serif", fontSize:"3.5rem", color:T.accent }}>{product.rating}</div>
+              <Star rating={product.rating} />
+              <div style={{ fontSize:12, color:T.muted, marginTop:4 }}>{product.reviews.toLocaleString()} reviews</div>
+            </div>
+          </div>
+          {reviews_sample.map((r,i)=>(
+            <div key={i} style={{ padding:"20px 0", borderBottom:`1px solid ${T.border}` }}>
+              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
+                <span style={{ fontWeight:500, color:T.text }}>{r.name}</span>
+                <span style={{ fontSize:11, color:T.muted }}>{r.date}</span>
+              </div>
+              <Star rating={r.rating} />
+              <p style={{ fontSize:13, color:T.muted, marginTop:8, lineHeight:1.6 }}>{r.text}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {tab==="specs" && (
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+          {[["Brand",product.brand],["Category",product.category],["Rating",`${product.rating}/5`],["Reviews",product.reviews.toLocaleString()],["Available Colors",product.colors.join(", ")||"N/A"],["Available Sizes",product.sizes.join(", ")||"One Size"],["MRP",fmt(product.mrp)],["Selling Price",fmt(product.price)]].map(([k,v])=>(
+            <div key={k} style={{ padding:"14px 18px", background:T.panel, borderRadius:10, border:`1px solid ${T.border}` }}>
+              <div style={{ fontSize:11, color:T.muted, letterSpacing:.5, textTransform:"uppercase", marginBottom:4 }}>{k}</div>
+              <div style={{ fontSize:14, color:T.text, fontWeight:500 }}>{v}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Related */}
+      {related.length>0 && (
+        <section style={{ marginTop:56 }}>
+          <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.5rem", color:T.text, marginBottom:20 }}>Related Products</h2>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))", gap:14 }}>
+            {related.map(p=><ProductCard key={p.id} product={p} onView={()=>{}} compact />)}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// ── CART PAGE ─────────────────────────────────────────────────────────────────
+function CartPage() {
+  const { state, dispatch } = useContext(AppCtx);
+  const [checkoutDone, setCheckoutDone] = useState(false);
+  const subtotal = state.cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const shipping = subtotal > 500 ? 0 : 49;
+  const total = subtotal + shipping;
+
+  if (checkoutDone) return (
+    <div style={{ textAlign:"center", padding:"100px 40px", animation:"fadeIn .5s ease" }}>
+      <div style={{ width:80, height:80, background:`${T.accent}18`, border:`2px solid ${T.accent}`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:32, margin:"0 auto 24px", animation:"popIn .5s ease" }}>✓</div>
+      <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"2rem", color:T.text, marginBottom:12 }}>Order Placed!</h2>
+      <p style={{ color:T.muted, marginBottom:32 }}>Your order #{Math.floor(Math.random()*900000+100000)} has been confirmed. Expected delivery in 3–5 business days.</p>
+      <Btn onClick={()=>{ dispatch({type:"NAV",page:"home"}); }}>Continue Shopping →</Btn>
+    </div>
+  );
+
+  if (state.cart.length === 0) return (
+    <div style={{ textAlign:"center", padding:"100px 40px" }}>
+      <div style={{ fontSize:"4rem", marginBottom:20 }}>🛒</div>
+      <h2 style={{ fontFamily:"'Playfair Display',serif", color:T.text, marginBottom:12 }}>Your cart is empty</h2>
+      <p style={{ color:T.muted, marginBottom:28 }}>Add some products to get started</p>
+      <Btn onClick={()=>dispatch({type:"NAV",page:"shop"})}>Browse Products →</Btn>
+    </div>
+  );
+
+  return (
+    <div style={{ maxWidth:1100, margin:"0 auto", padding:"40px 32px" }}>
+      <h1 style={{ fontFamily:"'Playfair Display',serif", fontSize:"2rem", color:T.text, marginBottom:32 }}>Your Cart ({state.cart.reduce((s,i)=>s+i.qty,0)} items)</h1>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 360px", gap:32 }}>
+        <div>
+          {state.cart.map((item,idx)=>(
+            <div key={`${item.id}-${item.selectedSize}`} style={{ display:"flex", gap:16, padding:"20px 0", borderBottom:`1px solid ${T.border}`, animation:"fadeIn .3s ease" }}>
+              <div style={{ width:90, height:90, background:T.panel, borderRadius:12, display:"flex", alignItems:"center", justifyContent:"center", fontSize:"2.5rem", flexShrink:0, border:`1px solid ${T.border}` }}>{item.img}</div>
+              <div style={{ flex:1 }}>
+                <div style={{ fontSize:11, color:T.muted, letterSpacing:.4, marginBottom:4 }}>{item.brand}</div>
+                <div style={{ fontSize:14, fontWeight:500, color:T.text, marginBottom:6 }}>{item.name}</div>
+                {item.selectedSize && <div style={{ fontSize:11, color:T.muted, marginBottom:6 }}>Size: {item.selectedSize} · Color: {item.selectedColor}</div>}
+                <div style={{ display:"flex", alignItems:"center", gap:16, marginTop:10 }}>
+                  <div style={{ display:"flex", alignItems:"center", border:`1px solid ${T.border}`, borderRadius:8, overflow:"hidden" }}>
+                    <button onClick={()=>dispatch({type:"UPDATE_QTY",id:item.id,size:item.selectedSize,delta:-1})} style={{ background:"none", border:"none", padding:"6px 12px", color:T.text, cursor:"pointer" }}>−</button>
+                    <span style={{ padding:"0 12px", fontSize:13, color:T.text, borderLeft:`1px solid ${T.border}`, borderRight:`1px solid ${T.border}` }}>{item.qty}</span>
+                    <button onClick={()=>dispatch({type:"UPDATE_QTY",id:item.id,size:item.selectedSize,delta:1})} style={{ background:"none", border:"none", padding:"6px 12px", color:T.text, cursor:"pointer" }}>+</button>
+                  </div>
+                  <button onClick={()=>dispatch({type:"REMOVE_CART",id:item.id,size:item.selectedSize})} style={{ background:"none", border:"none", color:T.muted, cursor:"pointer", fontSize:12, fontFamily:"'DM Sans',sans-serif" }}>✕ Remove</button>
+                </div>
+              </div>
+              <div style={{ textAlign:"right" }}>
+                <div style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.2rem", color:T.accent }}>{fmt(item.price*item.qty)}</div>
+                <div style={{ fontSize:11, color:T.muted }}>{fmt(item.price)} each</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Summary */}
+        <div style={{ background:T.panel, border:`1px solid ${T.border}`, borderRadius:16, padding:24, height:"fit-content", position:"sticky", top:80 }}>
+          <h3 style={{ fontFamily:"'Playfair Display',serif", color:T.text, marginBottom:20 }}>Order Summary</h3>
+          {[["Subtotal",fmt(subtotal)],["Shipping",shipping===0?"FREE":fmt(shipping)],["Discount","—"]].map(([k,v])=>(
+            <div key={k} style={{ display:"flex", justifyContent:"space-between", marginBottom:12, fontSize:13, color:T.muted }}>
+              <span>{k}</span><span style={{ color:v==="FREE"?"#6fcf97":T.text }}>{v}</span>
+            </div>
+          ))}
+          <div style={{ borderTop:`1px solid ${T.border}`, paddingTop:16, marginTop:8, display:"flex", justifyContent:"space-between", marginBottom:24 }}>
+            <span style={{ fontFamily:"'Playfair Display',serif", color:T.text, fontSize:"1.1rem" }}>Total</span>
+            <span style={{ fontFamily:"'Playfair Display',serif", color:T.accent, fontSize:"1.3rem" }}>{fmt(total)}</span>
+          </div>
+          {shipping===0 && <p style={{ fontSize:11, color:"#6fcf97", marginBottom:16, textAlign:"center" }}>✓ Free shipping applied</p>}
+          <Btn onClick={()=>setCheckoutDone(true)} style={{ width:"100%", marginBottom:12 }}>Proceed to Checkout</Btn>
+          <Btn variant="secondary" onClick={()=>dispatch({type:"NAV",page:"shop"})} style={{ width:"100%" }}>Continue Shopping</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── WISHLIST PAGE ─────────────────────────────────────────────────────────────
+function WishlistPage() {
+  const { state, dispatch } = useContext(AppCtx);
+  const [detail, setDetail] = useState(null);
+  if (detail) return <ProductDetail product={detail} onBack={()=>setDetail(null)} />;
+  return (
+    <div style={{ maxWidth:1100, margin:"0 auto", padding:"40px 32px" }}>
+      <h1 style={{ fontFamily:"'Playfair Display',serif", fontSize:"2rem", color:T.text, marginBottom:8 }}>Wishlist</h1>
+      <p style={{ color:T.muted, fontSize:13, marginBottom:32 }}>{state.wishlist.length} saved items</p>
+      {state.wishlist.length===0 ? (
+        <div style={{ textAlign:"center", padding:"60px 0" }}>
+          <div style={{ fontSize:"3rem", marginBottom:16 }}>♡</div>
+          <p style={{ color:T.muted, marginBottom:20 }}>No items saved yet</p>
+          <Btn small onClick={()=>dispatch({type:"NAV",page:"shop"})}>Browse Products</Btn>
+        </div>
+      ) : (
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(210px,1fr))", gap:16 }}>
+          {state.wishlist.map(p=><ProductCard key={p.id} product={p} onView={setDetail} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── HISTORY PAGE ──────────────────────────────────────────────────────────────
+function HistoryPage() {
+  const { state, dispatch } = useContext(AppCtx);
+  const [detail, setDetail] = useState(null);
+  if (detail) return <ProductDetail product={detail} onBack={()=>setDetail(null)} />;
+  return (
+    <div style={{ maxWidth:1100, margin:"0 auto", padding:"40px 32px" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:32 }}>
+        <div>
+          <h1 style={{ fontFamily:"'Playfair Display',serif", fontSize:"2rem", color:T.text, marginBottom:4 }}>Recently Viewed</h1>
+          <p style={{ color:T.muted, fontSize:13 }}>{state.history.length} items</p>
+        </div>
+        {state.history.length>0 && <Btn variant="secondary" small onClick={()=>dispatch({type:"NAV",page:"shop"})}>Shop More</Btn>}
+      </div>
+      {state.history.length===0 ? (
+        <div style={{ textAlign:"center", padding:"60px 0" }}>
+          <div style={{ fontSize:"3rem", marginBottom:16 }}>⏱</div>
+          <p style={{ color:T.muted, marginBottom:20 }}>No browsing history yet</p>
+          <Btn small onClick={()=>dispatch({type:"NAV",page:"shop"})}>Start Browsing</Btn>
+        </div>
+      ) : (
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))", gap:14 }}>
+          {state.history.map(p=><ProductCard key={p.id} product={p} onView={setDetail} compact />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── COMPARE PAGE ──────────────────────────────────────────────────────────────
+function ComparePage() {
+  const { state, dispatch } = useContext(AppCtx);
+  const products = state.compare;
+
+  const attrs = [
+    ["Price", p=>fmt(p.price)],
+    ["MRP", p=>fmt(p.mrp)],
+    ["Discount", p=>`${disc(p.price,p.mrp)}%`],
+    ["Rating", p=>`${p.rating}/5`],
+    ["Reviews", p=>p.reviews.toLocaleString()],
+    ["Brand", p=>p.brand],
+    ["Category", p=>p.category],
+    ["Colors", p=>p.colors.join(", ")||"—"],
+    ["Sizes", p=>p.sizes.join(", ")||"One Size"],
+  ];
+
+  return (
+    <div style={{ maxWidth:1100, margin:"0 auto", padding:"40px 32px" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:32 }}>
+        <h1 style={{ fontFamily:"'Playfair Display',serif", fontSize:"2rem", color:T.text }}>Compare Products</h1>
+        <Btn variant="secondary" small onClick={()=>dispatch({type:"NAV",page:"shop"})}>+ Add More</Btn>
+      </div>
+
+      {products.length < 2 ? (
+        <div style={{ textAlign:"center", padding:"60px 0" }}>
+          <div style={{ fontSize:"3rem", marginBottom:16 }}>⊡</div>
+          <p style={{ color:T.muted, marginBottom:8 }}>Add at least 2 products to compare</p>
+          <p style={{ color:T.muted, fontSize:12, marginBottom:20 }}>Click "Compare" on any product card to add it here</p>
+          <Btn small onClick={()=>dispatch({type:"NAV",page:"shop"})}>Browse Products</Btn>
+        </div>
+      ) : (
+        <div style={{ overflowX:"auto" }}>
+          <table style={{ width:"100%", borderCollapse:"collapse" }}>
+            <thead>
+              <tr>
+                <td style={{ padding:"16px 20px", color:T.muted, fontSize:12, width:140, borderBottom:`1px solid ${T.border}` }}>Attribute</td>
+                {products.map(p=>(
+                  <td key={p.id} style={{ padding:"16px 20px", borderBottom:`1px solid ${T.border}`, textAlign:"center" }}>
+                    <div style={{ position:"relative" }}>
+                      <button onClick={()=>dispatch({type:"REMOVE_COMPARE",id:p.id})} style={{ position:"absolute", top:-8, right:-8, background:T.error, border:"none", borderRadius:"50%", width:20, height:20, cursor:"pointer", color:"#fff", fontSize:11, display:"flex", alignItems:"center", justifyContent:"center" }}>×</button>
+                      <div style={{ fontSize:"3rem", marginBottom:8 }}>{p.img}</div>
+                      <div style={{ fontSize:11, color:T.muted }}>{p.brand}</div>
+                      <div style={{ fontSize:13, fontWeight:500, color:T.text }}>{p.name}</div>
+                    </div>
+                  </td>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {attrs.map(([label,fn])=>(
+                <tr key={label}>
+                  <td style={{ padding:"14px 20px", fontSize:12, color:T.muted, textTransform:"uppercase", letterSpacing:.4, borderBottom:`1px solid ${T.border}` }}>{label}</td>
+                  {products.map(p=>{
+                    const vals = products.map(pr=>fn(pr));
+                    const isBest = label==="Price" ? fn(p)===vals.sort()[0] : label==="Rating" ? fn(p)===vals.sort().reverse()[0] : false;
+                    return (
+                      <td key={p.id} style={{ padding:"14px 20px", fontSize:13, color:isBest?T.accent:T.text, fontWeight:isBest?600:400, textAlign:"center", borderBottom:`1px solid ${T.border}`, background:isBest?`${T.accent}06`:"none" }}>
+                        {fn(p)} {isBest&&<span style={{ fontSize:10 }}>✦</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+              <tr>
+                <td style={{ padding:"16px 20px" }} />
+                {products.map(p=>(
+                  <td key={p.id} style={{ padding:"16px 20px", textAlign:"center" }}>
+                    <Btn small onClick={()=>{ dispatch({type:"ADD_CART",product:p,size:"",color:p.color}); dispatch({type:"TOAST",msg:"Added to cart ✓"}) }}>Add to Cart</Btn>
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── ADMIN PANEL ───────────────────────────────────────────────────────────────
+function AdminPanel() {
+  const { state } = useContext(AppCtx);
+  const [activeSection, setActiveSection] = useState("dashboard");
+  const [products, setProducts] = useState(PRODUCTS_RAW);
+  const [newProduct, setNewProduct] = useState({ name:"", brand:"", price:"", category:"electronics", img:"📦" });
+
+  const totalRevenue = state.cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const stats = [
+    { label:"Total Products", value:products.length, icon:"📦" },
+    { label:"Cart Items", value:state.cart.reduce((s,i)=>s+i.qty,0), icon:"🛒" },
+    { label:"Wishlist", value:state.wishlist.length, icon:"♥" },
+    { label:"Cart Value", value:fmt(totalRevenue), icon:"₹" },
+  ];
+
+  return (
+    <div style={{ display:"flex", minHeight:"calc(100vh - 64px)" }}>
+      {/* Admin Sidebar */}
+      <aside style={{ width:220, borderRight:`1px solid ${T.border}`, padding:"24px 16px", background:T.panel }}>
+        <div style={{ marginBottom:24, padding:"12px 16px", background:`${T.accent}10`, border:`1px solid ${T.accent}30`, borderRadius:10 }}>
+          <div style={{ fontSize:10, color:T.accent, letterSpacing:.8, textTransform:"uppercase", marginBottom:4 }}>Admin Panel</div>
+          <div style={{ fontSize:13, color:T.text }}>{state.user?.name}</div>
+        </div>
+        {[["dashboard","📊","Dashboard"],["products","📦","Products"],["orders","📋","Orders"],["users","👥","Users"],["analytics","📈","Analytics"]].map(([id,icon,label])=>(
+          <button key={id} onClick={()=>setActiveSection(id)} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", background:activeSection===id?`${T.accent}15`:"none", border:`1px solid ${activeSection===id?T.accent:T.border}`, borderRadius:8, padding:"10px 14px", cursor:"pointer", color:activeSection===id?T.accent:T.muted, fontFamily:"'DM Sans',sans-serif", fontSize:13, marginBottom:6, textAlign:"left", transition:"all .15s" }}>
+            {icon} {label}
+          </button>
+        ))}
+      </aside>
+
+      {/* Admin Content */}
+      <div style={{ flex:1, padding:"32px", overflowY:"auto" }}>
+        {activeSection==="dashboard" && (
+          <div>
+            <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.8rem", color:T.text, marginBottom:28 }}>Dashboard</h2>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))", gap:16, marginBottom:40 }}>
+              {stats.map(s=>(
+                <div key={s.label} style={{ background:T.panel2, border:`1px solid ${T.border}`, borderRadius:14, padding:"20px 24px" }}>
+                  <div style={{ fontSize:"2rem", marginBottom:12 }}>{s.icon}</div>
+                  <div style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.8rem", color:T.accent, marginBottom:4 }}>{s.value}</div>
+                  <div style={{ fontSize:12, color:T.muted, textTransform:"uppercase", letterSpacing:.4 }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+            <h3 style={{ fontFamily:"'Playfair Display',serif", color:T.text, marginBottom:16 }}>Top Products by Reviews</h3>
+            <div style={{ background:T.panel2, border:`1px solid ${T.border}`, borderRadius:14, overflow:"hidden" }}>
+              <table style={{ width:"100%", borderCollapse:"collapse" }}>
+                <thead>
+                  <tr style={{ background:`${T.accent}08` }}>
+                    {["Product","Brand","Price","Rating","Reviews"].map(h=>(
+                      <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, color:T.muted, letterSpacing:.5, textTransform:"uppercase", fontWeight:600 }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {PRODUCTS_RAW.sort((a,b)=>b.reviews-a.reviews).slice(0,8).map((p,i)=>(
+                    <tr key={p.id} style={{ borderTop:`1px solid ${T.border}` }}>
+                      <td style={{ padding:"12px 16px", fontSize:13 }}><span style={{ marginRight:8 }}>{p.img}</span>{p.name}</td>
+                      <td style={{ padding:"12px 16px", fontSize:12, color:T.muted }}>{p.brand}</td>
+                      <td style={{ padding:"12px 16px", fontSize:13, color:T.accent }}>{fmt(p.price)}</td>
+                      <td style={{ padding:"12px 16px", fontSize:12 }}><Star rating={p.rating} /></td>
+                      <td style={{ padding:"12px 16px", fontSize:13, color:T.muted }}>{p.reviews.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeSection==="products" && (
+          <div>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
+              <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.8rem", color:T.text }}>Products ({products.length})</h2>
+            </div>
+            <div style={{ background:T.panel2, border:`1px solid ${T.border}`, borderRadius:14, marginBottom:32, padding:20 }}>
+              <h4 style={{ color:T.text, marginBottom:16, fontFamily:"'Playfair Display',serif" }}>Add New Product</h4>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr auto", gap:12, alignItems:"end" }}>
+                <Input label="Name" value={newProduct.name} onChange={v=>setNewProduct({...newProduct,name:v})} placeholder="Product name" />
+                <Input label="Brand" value={newProduct.brand} onChange={v=>setNewProduct({...newProduct,brand:v})} placeholder="Brand" />
+                <Input label="Price (₹)" type="number" value={newProduct.price} onChange={v=>setNewProduct({...newProduct,price:v})} placeholder="Price" />
+                <Btn small onClick={()=>{ if(newProduct.name&&newProduct.brand&&newProduct.price){ setProducts([...products,{...newProduct,id:Date.now(),mrp:Math.round(+newProduct.price*1.2),rating:4.0,reviews:0,desc:"New product.",colors:["Black"],sizes:[],badge:"New"}]); setNewProduct({name:"",brand:"",price:"",category:"electronics",img:"📦"}) } }}>Add</Btn>
+              </div>
+            </div>
+            <div style={{ background:T.panel2, border:`1px solid ${T.border}`, borderRadius:14, overflow:"hidden" }}>
+              <table style={{ width:"100%", borderCollapse:"collapse" }}>
+                <thead>
+                  <tr style={{ background:`${T.accent}08` }}>
+                    {["","Product","Brand","Category","Price","Rating","Actions"].map(h=>(
+                      <th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, color:T.muted, letterSpacing:.5, textTransform:"uppercase", fontWeight:600 }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.slice(0,15).map(p=>(
+                    <tr key={p.id} style={{ borderTop:`1px solid ${T.border}` }}>
+                      <td style={{ padding:"10px 16px", fontSize:"1.4rem" }}>{p.img}</td>
+                      <td style={{ padding:"10px 16px", fontSize:13, color:T.text, maxWidth:180 }}>{p.name}</td>
+                      <td style={{ padding:"10px 16px", fontSize:12, color:T.muted }}>{p.brand}</td>
+                      <td style={{ padding:"10px 16px", fontSize:12, color:T.muted, textTransform:"capitalize" }}>{p.category}</td>
+                      <td style={{ padding:"10px 16px", fontSize:13, color:T.accent }}>{fmt(p.price)}</td>
+                      <td style={{ padding:"10px 16px" }}><Star rating={p.rating} /></td>
+                      <td style={{ padding:"10px 16px" }}>
+                        <button onClick={()=>setProducts(products.filter(x=>x.id!==p.id))} style={{ background:"none", border:`1px solid ${T.error}40`, borderRadius:6, padding:"4px 10px", color:T.error, cursor:"pointer", fontSize:11, fontFamily:"'DM Sans',sans-serif" }}>Delete</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeSection==="orders" && (
+          <div>
+            <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.8rem", color:T.text, marginBottom:24 }}>Orders</h2>
+            {state.cart.length===0 ? <p style={{ color:T.muted }}>No active cart orders.</p> : (
+              <div style={{ background:T.panel2, border:`1px solid ${T.border}`, borderRadius:14, overflow:"hidden" }}>
+                <table style={{ width:"100%", borderCollapse:"collapse" }}>
+                  <thead><tr style={{ background:`${T.accent}08` }}>
+                    {["Product","Qty","Unit Price","Total"].map(h=><th key={h} style={{ padding:"12px 16px", textAlign:"left", fontSize:10, color:T.muted, letterSpacing:.5, textTransform:"uppercase", fontWeight:600 }}>{h}</th>)}
+                  </tr></thead>
+                  <tbody>
+                    {state.cart.map(item=>(
+                      <tr key={`${item.id}-${item.selectedSize}`} style={{ borderTop:`1px solid ${T.border}` }}>
+                        <td style={{ padding:"12px 16px", fontSize:13 }}>{item.img} {item.name}</td>
+                        <td style={{ padding:"12px 16px", fontSize:13, color:T.muted }}>{item.qty}</td>
+                        <td style={{ padding:"12px 16px", fontSize:13, color:T.muted }}>{fmt(item.price)}</td>
+                        <td style={{ padding:"12px 16px", fontSize:13, color:T.accent, fontWeight:600 }}>{fmt(item.price*item.qty)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeSection==="users" && (
+          <div>
+            <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.8rem", color:T.text, marginBottom:24 }}>Users</h2>
+            <div style={{ background:T.panel2, border:`1px solid ${T.border}`, borderRadius:14, padding:24 }}>
+              <div style={{ display:"flex", alignItems:"center", gap:16 }}>
+                <div style={{ width:50, height:50, background:`${T.accent}20`, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:22 }}>👤</div>
+                <div>
+                  <div style={{ fontSize:16, fontWeight:500, color:T.text }}>{state.user?.name}</div>
+                  <div style={{ fontSize:12, color:T.muted }}>{state.user?.email}</div>
+                  <div style={{ display:"flex", gap:8, marginTop:6 }}>
+                    <Tag label="Active" /><Tag label="Customer" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeSection==="analytics" && (
+          <div>
+            <h2 style={{ fontFamily:"'Playfair Display',serif", fontSize:"1.8rem", color:T.text, marginBottom:24 }}>Analytics</h2>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
+              {[["Electronics",40],["Fashion",30],["Home",15],["Sports",8],["Beauty",5],["Books",2]].map(([cat,pct])=>(
+                <div key={cat} style={{ background:T.panel2, border:`1px solid ${T.border}`, borderRadius:14, padding:20 }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", marginBottom:10 }}>
+                    <span style={{ fontSize:13, color:T.text }}>{cat}</span>
+                    <span style={{ fontSize:13, color:T.accent }}>{pct}%</span>
+                  </div>
+                  <div style={{ height:6, background:T.border, borderRadius:4, overflow:"hidden" }}>
+                    <div style={{ height:"100%", width:`${pct}%`, background:T.accent, borderRadius:4, transition:"width 1s ease" }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── APP ROOT ──────────────────────────────────────────────────────────────────
+function App() {
+  const [state, dispatch] = useReducer(reducer, initState);
+
+  return (
+    <AppCtx.Provider value={{ state, dispatch }}>
+      <div style={{ minHeight:"100vh", background:T.bg, color:T.text, fontFamily:"'DM Sans',sans-serif" }}>
+        {state.page === "login" ? <LoginPage /> : (
+          <>
+            <Navbar />
+            <main style={{ animation:"fadeIn .3s ease" }}>
+              {state.page==="home" && <HomePage />}
+              {state.page==="shop" && <ShopPage />}
+              {state.page==="cart" && <CartPage />}
+              {state.page==="wishlist" && <WishlistPage />}
+              {state.page==="history" && <HistoryPage />}
+              {state.page==="compare" && <ComparePage />}
+              {state.page==="admin" && <AdminPanel />}
+            </main>
+            {/* Admin Shortcut */}
+            <div style={{ position:"fixed", bottom:24, left:24, zIndex:400 }}>
+              <button onClick={()=>dispatch({type:"NAV",page:state.page==="admin"?"home":"admin"})} style={{ background:T.panel, border:`1px solid ${T.border}`, borderRadius:10, padding:"8px 14px", cursor:"pointer", color:T.muted, fontSize:11, fontFamily:"'DM Sans',sans-serif", display:"flex", alignItems:"center", gap:6 }}>
+                🔧 {state.page==="admin"?"← Back":"Admin"}
+              </button>
+            </div>
+          </>
+        )}
+        {state.toast && <Toast msg={state.toast} onClose={()=>dispatch({type:"CLEAR_TOAST"})} />}
+      </div>
+    </AppCtx.Provider>
+  );
+}
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
